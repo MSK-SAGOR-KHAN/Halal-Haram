@@ -1,0 +1,891 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#065f46" />
+  <title>Dashboard — HalalVerify XAI</title>
+  <link rel="manifest" href="/manifest.json" />
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <style>
+    :root {
+      --primary: #065f46;
+      --primary-light: #10b981;
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --halal-bg: #dcfce7;
+      --halal-text: #166534;
+      --haram-bg: #fee2e2;
+      --haram-text: #991b1b;
+      --mush-bg: #fef3c7;
+      --mush-text: #92400e;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: 100px;
+    }
+    header {
+      background: linear-gradient(135deg, #064e3b 0%, #065f46 60%, #047857 100%);
+      color: #fff;
+      padding: 16px 20px;
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      box-shadow: 0 4px 16px rgba(6, 78, 59, 0.18);
+    }
+    .nav-wrap {
+      max-width: 1120px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      color: #fff;
+    }
+    .brand-badge {
+      background: #10b981;
+      color: #fff;
+      font-weight: 800;
+      padding: 5px 10px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+    }
+    .brand h1 { font-size: 1.15rem; font-weight: 700; }
+    .brand span { display: block; font-size: 0.75rem; color: #a7f3d0; }
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .pill {
+      background: rgba(255,255,255,0.16);
+      color: #fff;
+      padding: 6px 13px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      text-decoration: none;
+      border: none;
+      cursor: pointer;
+    }
+    .pill:hover { background: rgba(255,255,255,0.26); }
+
+    .container {
+      max-width: 1120px;
+      margin: 24px auto;
+      padding: 0 18px;
+    }
+    .top-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .top-row h2 { font-size: 1.35rem; }
+    .top-row p { font-size: 0.88rem; color: var(--muted); }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 14px;
+      margin-bottom: 22px;
+    }
+    .kpi {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.04);
+    }
+    .kpi-label { font-size: 0.8rem; font-weight: 600; color: var(--muted); text-transform: uppercase; }
+    .kpi-val { font-size: 2rem; font-weight: 800; margin-top: 6px; }
+    .kpi.halal .kpi-val { color: var(--halal-text); }
+    .kpi.mush .kpi-val { color: var(--mush-text); }
+    .kpi.haram .kpi-val { color: var(--haram-text); }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.04);
+      margin-bottom: 20px;
+    }
+    .bar-track {
+      height: 14px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+      display: flex;
+      margin-top: 10px;
+    }
+    .bar-seg.halal { background: #16a34a; }
+    .bar-seg.mush { background: #d97706; }
+    .bar-seg.haram { background: #dc2626; }
+
+    .table-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .filters { display: flex; gap: 6px; flex-wrap: wrap; }
+    .filter-btn {
+      border: 1px solid var(--border);
+      background: #fff;
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .filter-btn.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+    .clear-btn {
+      border: 1px solid #fecaca;
+      background: #fef2f2;
+      color: #991b1b;
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th, td {
+      text-align: left;
+      padding: 11px 10px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    th { font-size: 0.78rem; text-transform: uppercase; color: var(--muted); }
+    .badge {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 700;
+    }
+    .badge.halal { background: var(--halal-bg); color: var(--halal-text); }
+    .badge.mush { background: var(--mush-bg); color: var(--mush-text); }
+    .badge.haram { background: var(--haram-bg); color: var(--haram-text); }
+    tbody tr.clickable-row { cursor: pointer; transition: background 0.12s; }
+    tbody tr.clickable-row:hover { background: #f1f5f9; }
+    .detail-pill {
+      display: inline-block;
+      margin-left: 6px;
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      background: #ecfdf5;
+      color: var(--primary);
+      border: 1px solid #a7f3d0;
+    }
+
+    /* Floating Bottom Scanner Button */
+    .fab-scanner {
+      position: fixed;
+      bottom: 22px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 90;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      background: linear-gradient(135deg, #065f46 0%, #10b981 100%);
+      color: #fff;
+      border: 2px solid rgba(255,255,255,0.28);
+      padding: 14px 26px;
+      border-radius: 999px;
+      font-size: 0.96rem;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 12px 30px rgba(6, 95, 70, 0.4);
+      transition: transform 0.16s ease, box-shadow 0.16s ease;
+      white-space: nowrap;
+    }
+    .fab-scanner:hover {
+      transform: translateX(-50%) translateY(-2px);
+      box-shadow: 0 16px 36px rgba(6, 95, 70, 0.5);
+    }
+    .fab-icon {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.22);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.95rem;
+    }
+
+    /* Quick Scanner Modal */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.6);
+      backdrop-filter: blur(4px);
+      z-index: 120;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      width: 100%;
+      max-width: 580px;
+      max-height: 90vh;
+      overflow-y: auto;
+      background: #fff;
+      border-radius: 18px;
+      padding: 22px;
+      box-shadow: 0 24px 54px rgba(15, 23, 42, 0.35);
+    }
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .modal-head h3 { font-size: 1.15rem; }
+    .modal-actions { display: flex; align-items: center; gap: 8px; }
+    .link-mini {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--primary);
+      text-decoration: none;
+      background: #ecfdf5;
+      padding: 5px 10px;
+      border-radius: 8px;
+    }
+    .close-btn {
+      border: none;
+      background: #f1f5f9;
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      font-size: 1.1rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .scan-tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      background: #f1f5f9;
+      padding: 5px;
+      border-radius: 10px;
+      margin-bottom: 14px;
+    }
+    .scan-tab {
+      border: none;
+      background: transparent;
+      padding: 8px;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .scan-tab.active {
+      background: #fff;
+      color: var(--primary);
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+    }
+
+    .modal textarea, .modal input[type="text"], .modal input[type="file"] {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 0.9rem;
+      font-family: inherit;
+      margin-bottom: 10px;
+    }
+    .presets {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+    .preset-chip {
+      border: 1px solid var(--border);
+      background: #f8fafc;
+      padding: 4px 9px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .run-btn {
+      width: 100%;
+      background: linear-gradient(135deg, #065f46, #047857);
+      color: #fff;
+      border: none;
+      padding: 12px;
+      border-radius: 10px;
+      font-size: 0.95rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .run-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+
+    .result-box {
+      display: none;
+      margin-top: 14px;
+      border-radius: 12px;
+      padding: 14px;
+      border: 1px solid var(--border);
+    }
+    .result-box.halal { background: var(--halal-bg); color: var(--halal-text); border-color: #86efac; }
+    .result-box.mush { background: var(--mush-bg); color: var(--mush-text); border-color: #fcd34d; }
+    .result-box.haram { background: var(--haram-bg); color: var(--haram-text); border-color: #fca5a5; }
+    .result-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-weight: 800;
+      font-size: 1.05rem;
+      margin-bottom: 6px;
+    }
+    .result-ev {
+      margin-top: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .result-ev-item {
+      background: rgba(255,255,255,0.72);
+      padding: 7px 10px;
+      border-radius: 8px;
+      font-size: 0.8rem;
+      color: #0f172a;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="nav-wrap">
+      <a class="brand" href="/dashboard">
+        <span class="brand-badge">XAI</span>
+        <div>
+          <h1>HalalVerify XAI</h1>
+          <span>Compliance Analytics Dashboard</span>
+        </div>
+      </a>
+      <div class="header-actions">
+        <span class="pill" id="userBadge">Loading...</span>
+        <a class="pill" href="/scanner">Full Scanner</a>
+        <button class="pill" onclick="logout()">Sign Out</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="container">
+    <div class="top-row">
+      <div>
+        <h2>Verification Overview</h2>
+        <p>Live summary of your Halal, Mushbooh, and Haram product scans.</p>
+      </div>
+    </div>
+
+    <div class="kpi-grid">
+      <div class="kpi"><div class="kpi-label">Total Scans</div><div class="kpi-val" id="kpiTotal">0</div></div>
+      <div class="kpi halal"><div class="kpi-label">Halal</div><div class="kpi-val" id="kpiHalal">0</div></div>
+      <div class="kpi mush"><div class="kpi-label">Mushbooh</div><div class="kpi-val" id="kpiMush">0</div></div>
+      <div class="kpi haram"><div class="kpi-label">Haram</div><div class="kpi-val" id="kpiHaram">0</div></div>
+      <div class="kpi"><div class="kpi-label">Catalog DB</div><div class="kpi-val" id="kpiCatalog">0</div></div>
+    </div>
+
+    <div class="card">
+      <div style="font-size: 0.85rem; font-weight: 700;">Verdict Distribution</div>
+      <div class="bar-track">
+        <div class="bar-seg halal" id="barHalal" style="width: 0%"></div>
+        <div class="bar-seg mush" id="barMush" style="width: 0%"></div>
+        <div class="bar-seg haram" id="barHaram" style="width: 0%"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="table-head">
+        <div class="filters">
+          <button class="filter-btn active" onclick="setFilter('ALL', this)">All</button>
+          <button class="filter-btn" onclick="setFilter('HALAL', this)">Halal</button>
+          <button class="filter-btn" onclick="setFilter('MUSHBOOH', this)">Mushbooh</button>
+          <button class="filter-btn" onclick="setFilter('HARAM', this)">Haram</button>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <a class="filter-btn" href="/api/v1/dashboard/export.csv" style="text-decoration:none;color:var(--primary);">Export CSV</a>
+          <button class="clear-btn" onclick="clearHistory()">Clear My History</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Mode</th>
+              <th>Input / Product</th>
+              <th>Verdict</th>
+              <th>Confidence</th>
+              <th>XAI Summary</th>
+            </tr>
+          </thead>
+          <tbody id="historyBody">
+            <tr><td colspan="5" style="color: var(--muted);">Loading scan history...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Floating Bottom Scanner Button -->
+  <button class="fab-scanner" onclick="openScannerModal()" aria-label="Open Product Scanner">
+    <span class="fab-icon">&#128269;</span>
+    <span>Scan Product</span>
+  </button>
+
+  <!-- Functional Quick Scanner Modal -->
+  <div class="modal-backdrop" id="scannerModal" onclick="if(event.target===this) closeScannerModal()">
+    <div class="modal">
+      <div class="modal-head">
+        <h3>Quick Halal Scanner</h3>
+        <div class="modal-actions">
+          <a class="link-mini" href="/scanner">Full View &rarr;</a>
+          <button class="close-btn" onclick="closeScannerModal()" aria-label="Close">&times;</button>
+        </div>
+      </div>
+
+      <div class="scan-tabs" style="grid-template-columns: repeat(4, 1fr);">
+        <button class="scan-tab active" id="mTabText" onclick="setScanMode('text')">Ingredients</button>
+        <button class="scan-tab" id="mTabBarcode" onclick="setScanMode('barcode')">Barcode</button>
+        <button class="scan-tab" id="mTabImage" onclick="setScanMode('image')">Image</button>
+        <button class="scan-tab" id="mTabBatch" onclick="setScanMode('batch')">Batch CSV</button>
+      </div>
+
+      <div id="mPanelText">
+        <textarea id="mIngredients" rows="3" placeholder="Paste ingredients or E-numbers (e.g. Wheat Flour, Gelatin (E441), Soy Lecithin (E322))"></textarea>
+        <div class="presets">
+          <button type="button" class="preset-chip" onclick="usePreset('Wheat Flour, Palm Oil, Sugar, Soy Lecithin (E322)')">Halal Biscuit</button>
+          <button type="button" class="preset-chip" onclick="usePreset('Glucose Syrup, Sugar, Bovine/Porcine Gelatin (E441), Citric Acid')">Gelatin (E441)</button>
+          <button type="button" class="preset-chip" onclick="usePreset('Carbonated Water, Sugar, Carmine / Cochineal (E120)')">Carmine (E120)</button>
+          <button type="button" class="preset-chip" onclick="usePreset('Wheat Flour, Whey Powder, L-Cysteine (E920), E471')">L-Cysteine (E920)</button>
+        </div>
+      </div>
+
+      <div id="mPanelBarcode" style="display:none;">
+        <input type="text" id="mBarcode" placeholder="Enter EAN/UPC barcode (e.g. 8901058851234 or 4902430123456)" />
+        <div class="presets">
+          <button type="button" class="preset-chip" onclick="document.getElementById('mBarcode').value='8901058851234'">Sample Halal (8901058851234)</button>
+          <button type="button" class="preset-chip" onclick="document.getElementById('mBarcode').value='4902430123456'">Sample Haram (4902430123456)</button>
+        </div>
+      </div>
+
+      <div id="mPanelImage" style="display:none;">
+        <input type="file" id="mFile" accept="image/*" />
+      </div>
+
+      <div id="mPanelBatch" style="display:none;">
+        <p style="font-size:0.8rem;color:var(--muted);margin-bottom:8px;">Upload a CSV file with columns <b>product_name, ingredients_text</b> (or one ingredient list per line) for bulk verification.</p>
+        <input type="file" id="mBatchFile" accept=".csv,.txt" />
+      </div>
+
+      <button class="run-btn" id="mRunBtn" onclick="runQuickScan()">Run HalalVerify XAI</button>
+
+      <div class="result-box" id="mResultBox">
+        <div class="result-top">
+          <span id="mVerdict">HALAL</span>
+          <span id="mConf">96.4%</span>
+        </div>
+        <div id="mSummary" style="font-size:0.86rem;"></div>
+        <div class="result-ev" id="mEvidence"></div>
+      </div>
+
+      <div id="mSubmitMissing" style="display:none;margin-top:12px;padding:12px;border:1px solid #a7f3d0;background:#ecfdf5;border-radius:10px;">
+        <div style="font-size:0.82rem;font-weight:700;color:#065f46;margin-bottom:6px;">Add Missing Barcode to Catalog DB</div>
+        <input type="text" id="mSaveName" placeholder="Product Name (e.g. Pran Potato Crackers)" />
+        <textarea id="mSaveIng" rows="2" placeholder="Paste ingredients from package..."></textarea>
+        <button type="button" class="run-btn" onclick="saveMissingBarcode()">Save &amp; Verify</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Scan & Batch Details Modal -->
+  <div class="modal-backdrop" id="detailModal" onclick="if(event.target===this) closeDetailModal()">
+    <div class="modal" style="max-width: 780px;">
+      <div class="modal-head">
+        <div>
+          <h3 id="dTitle">Scan Details</h3>
+          <div id="dSub" style="font-size:0.8rem;color:var(--muted);"></div>
+        </div>
+        <button class="close-btn" onclick="closeDetailModal()" aria-label="Close">&times;</button>
+      </div>
+      <div id="dFilters" class="filters" style="display:none;margin-bottom:12px;">
+        <button class="filter-btn active" onclick="filterDetailRows('ALL', this)">All</button>
+        <button class="filter-btn" onclick="filterDetailRows('HALAL', this)">Halal</button>
+        <button class="filter-btn" onclick="filterDetailRows('MUSHBOOH', this)">Mushbooh</button>
+        <button class="filter-btn" onclick="filterDetailRows('HARAM', this)">Haram</button>
+      </div>
+      <div id="dBody">Loading...</div>
+    </div>
+  </div>
+
+  <script>
+    let allHistory = [];
+    let currentFilter = "ALL";
+    let scanMode = "text";
+
+    function authHeaders() {
+      const t = localStorage.getItem("hv_token");
+      return t ? { "Authorization": "Bearer " + t } : {};
+    }
+
+    async function loadDashboard() {
+      const res = await fetch("/api/v1/dashboard/stats", { headers: authHeaders() });
+      if (res.status === 401) {
+        localStorage.removeItem("hv_token");
+        window.location.href = "/login";
+        return;
+      }
+      const data = await res.json();
+      document.getElementById("userBadge").textContent = data.user.name + " (" + data.user.email + ")";
+      document.getElementById("kpiTotal").textContent = data.total_scans;
+      document.getElementById("kpiHalal").textContent = data.halal_count;
+      document.getElementById("kpiMush").textContent = data.mushbooh_count;
+      document.getElementById("kpiHaram").textContent = data.haram_count;
+      if (document.getElementById("kpiCatalog")) {
+        document.getElementById("kpiCatalog").textContent = data.catalog_count ?? 0;
+      }
+
+      const total = Math.max(data.total_scans, 1);
+      document.getElementById("barHalal").style.width = ((data.halal_count / total) * 100).toFixed(1) + "%";
+      document.getElementById("barMush").style.width = ((data.mushbooh_count / total) * 100).toFixed(1) + "%";
+      document.getElementById("barHaram").style.width = ((data.haram_count / total) * 100).toFixed(1) + "%";
+
+      allHistory = data.history || [];
+      renderTable();
+    }
+
+    function setFilter(verdict, btn) {
+      currentFilter = verdict;
+      document.querySelectorAll(".filter-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      renderTable();
+    }
+
+    function renderTable() {
+      const tbody = document.getElementById("historyBody");
+      const rows = currentFilter === "ALL"
+        ? allHistory
+        : allHistory.filter(r => r.verdict === currentFilter);
+
+      if (!rows.length) {
+        tbody.innerHTML = '<tr><td colspan="5" style="color: var(--muted);">No scans found for this filter.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = rows.map(r => {
+        const cls = r.verdict === "HARAM" ? "haram" : r.verdict === "MUSHBOOH" ? "mush" : "halal";
+        const conf = (Number(r.confidence || 0) * 100).toFixed(1) + "%";
+        return `
+          <tr class="clickable-row" onclick="openScanDetail(${r.id})">
+            <td><b>${r.mode.toUpperCase()}</b></td>
+            <td>${escapeHtml(r.input_preview)} <span class="detail-pill">View Details</span></td>
+            <td><span class="badge ${cls}">${r.verdict}</span></td>
+            <td>${conf}</td>
+            <td>${escapeHtml(r.summary)}</td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function escapeHtml(str) {
+      return String(str || "").replace(/[&<>"']/g, c => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[c]));
+    }
+
+    async function clearHistory() {
+      await fetch("/api/v1/dashboard/history", { method: "DELETE", headers: authHeaders() });
+      loadDashboard();
+    }
+
+    async function logout() {
+      await fetch("/api/v1/auth/logout", { method: "POST" });
+      localStorage.removeItem("hv_token");
+      window.location.href = "/login";
+    }
+
+    function openScannerModal() {
+      document.getElementById("scannerModal").classList.add("open");
+    }
+
+    function closeScannerModal() {
+      document.getElementById("scannerModal").classList.remove("open");
+    }
+
+    function setScanMode(next) {
+      scanMode = next;
+      document.getElementById("mTabText").classList.toggle("active", next === "text");
+      document.getElementById("mTabBarcode").classList.toggle("active", next === "barcode");
+      document.getElementById("mTabImage").classList.toggle("active", next === "image");
+      document.getElementById("mTabBatch").classList.toggle("active", next === "batch");
+      document.getElementById("mPanelText").style.display = next === "text" ? "block" : "none";
+      document.getElementById("mPanelBarcode").style.display = next === "barcode" ? "block" : "none";
+      document.getElementById("mPanelImage").style.display = next === "image" ? "block" : "none";
+      document.getElementById("mPanelBatch").style.display = next === "batch" ? "block" : "none";
+      document.getElementById("mSubmitMissing").style.display = "none";
+    }
+
+    function usePreset(text) {
+      setScanMode("text");
+      document.getElementById("mIngredients").value = text;
+      runQuickScan();
+    }
+
+    async function runQuickScan() {
+      const btn = document.getElementById("mRunBtn");
+      btn.disabled = true;
+      btn.textContent = "Analyzing...";
+      try {
+        let res;
+        if (scanMode === "barcode") {
+          const bc = document.getElementById("mBarcode").value.trim();
+          res = await fetch("/api/v1/verify/barcode", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", ...authHeaders() },
+            body: JSON.stringify({ barcode: bc })
+          });
+        } else if (scanMode === "image") {
+          const fileInput = document.getElementById("mFile");
+          if (!fileInput.files.length) {
+            alert("Please select an image first.");
+            return;
+          }
+          const imgFile = fileInput.files[0];
+          const fd = new FormData();
+          fd.append("file", imgFile);
+          res = await fetch("/api/v1/verify/image", {
+            method: "POST",
+            headers: authHeaders(),
+            body: fd
+          });
+          const imgJson = await res.json();
+          if (imgJson.ocr_unavailable && window.Tesseract) {
+            btn.textContent = "Running Browser OCR...";
+            const { data: { text } } = await Tesseract.recognize(imgFile, "eng");
+            const cleanOcr = (text || "").trim();
+            if (cleanOcr) {
+              res = await fetch("/api/v1/verify/ingredients", {
+                method: "POST",
+                headers: { "Content-Type": "application/json", ...authHeaders() },
+                body: JSON.stringify({ ingredients: cleanOcr, text: cleanOcr })
+              });
+              const ocrVerified = await res.json();
+              ocrVerified.xai_summary = `[OCR Extracted: "${cleanOcr.slice(0, 90)}${cleanOcr.length > 90 ? "..." : ""}"] ` + (ocrVerified.xai_summary || "");
+              res = { ok: true, json: async () => ocrVerified };
+            } else {
+              res = { ok: true, json: async () => imgJson };
+            }
+          } else {
+            res = { ok: true, json: async () => imgJson };
+          }
+        } else if (scanMode === "batch") {
+          const batchInput = document.getElementById("mBatchFile");
+          if (!batchInput.files.length) {
+            alert("Please select a CSV file first.");
+            return;
+          }
+          const fd = new FormData();
+          fd.append("file", batchInput.files[0]);
+          res = await fetch("/api/v1/verify/batch", {
+            method: "POST",
+            headers: authHeaders(),
+            body: fd
+          });
+          const bData = await res.json();
+          const box = document.getElementById("mResultBox");
+          box.className = "result-box halal";
+          box.style.display = "block";
+          document.getElementById("mVerdict").textContent = `BATCH: ${bData.total_processed} ROWS`;
+          document.getElementById("mConf").textContent = `Halal: ${bData.summary.HALAL} | Mushbooh: ${bData.summary.MUSHBOOH} | Haram: ${bData.summary.HARAM}`;
+          document.getElementById("mSummary").textContent = "Bulk dataset verification completed.";
+          document.getElementById("mEvidence").innerHTML = (bData.results || []).slice(0, 10).map(r =>
+            `<div class="result-ev-item"><b>${escapeHtml(r.product_name)}</b> [${escapeHtml(r.verdict)}]: ${escapeHtml(r.xai_summary)}</div>`
+          ).join("");
+          await loadDashboard();
+          return;
+        } else {
+          const txt = document.getElementById("mIngredients").value.trim();
+          res = await fetch("/api/v1/verify/ingredients", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", ...authHeaders() },
+            body: JSON.stringify({ ingredients: txt, text: txt })
+          });
+        }
+
+        const data = await res.json();
+        const verdict = String(data.verdict || "HALAL").toUpperCase();
+        const cls = verdict.includes("HARAM") ? "haram" : verdict.includes("MUSH") ? "mush" : "halal";
+        const box = document.getElementById("mResultBox");
+        box.className = "result-box " + cls;
+        box.style.display = "block";
+        document.getElementById("mVerdict").textContent = verdict;
+        document.getElementById("mConf").textContent = ((data.confidence_score ?? 0.95) * 100).toFixed(1) + "%";
+        document.getElementById("mSummary").textContent = data.xai_summary || "";
+
+        const ev = document.getElementById("mEvidence");
+        ev.innerHTML = (data.token_attributions || []).map(item =>
+          `<div class="result-ev-item"><b>${escapeHtml(item.ingredient)}</b> [${escapeHtml(item.status)}]: ${escapeHtml(item.reason)}</div>`
+        ).join("");
+
+        document.getElementById("mSubmitMissing").style.display = data.missing_ingredients ? "block" : "none";
+        if (data.product_name) {
+          document.getElementById("mSaveName").value = data.product_name;
+        }
+
+        await loadDashboard();
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Run HalalVerify XAI";
+      }
+    }
+
+    async function saveMissingBarcode() {
+      const bc = document.getElementById("mBarcode").value.trim();
+      const name = document.getElementById("mSaveName").value.trim() || ("Product " + bc);
+      const ing = document.getElementById("mSaveIng").value.trim();
+      if (!bc || !ing) {
+        alert("Please enter the ingredients.");
+        return;
+      }
+      const res = await fetch("/api/v1/products/submit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...authHeaders() },
+        body: JSON.stringify({ barcode: bc, product_name: name, ingredients_text: ing })
+      });
+      if (res.ok) {
+        document.getElementById("mSubmitMissing").style.display = "none";
+        runQuickScan();
+      }
+    }
+
+    let detailBatchRows = [];
+    let detailFilter = "ALL";
+
+    async function openScanDetail(scanId) {
+      document.getElementById("detailModal").classList.add("open");
+      document.getElementById("dTitle").textContent = "Loading Scan Details...";
+      document.getElementById("dSub").textContent = "";
+      document.getElementById("dFilters").style.display = "none";
+      document.getElementById("dBody").innerHTML = "Loading...";
+
+      const res = await fetch("/api/v1/dashboard/history/" + scanId, { headers: authHeaders() });
+      if (!res.ok) {
+        document.getElementById("dBody").textContent = "Could not load details.";
+        return;
+      }
+      const data = await res.json();
+      const details = data.details || {};
+      document.getElementById("dTitle").textContent = `${data.mode.toUpperCase()} — ${data.input_preview}`;
+      document.getElementById("dSub").textContent = `Verdict: ${data.verdict} (${(Number(data.confidence || 0) * 100).toFixed(1)}%)`;
+
+      if (data.mode === "batch_csv" && Array.isArray(details.results)) {
+        detailBatchRows = details.results;
+        detailFilter = "ALL";
+        document.getElementById("dFilters").style.display = "flex";
+        document.querySelectorAll("#dFilters .filter-btn").forEach((b, idx) => b.classList.toggle("active", idx === 0));
+        renderBatchDetailRows();
+      } else {
+        const extraText = details.full_input || details.extracted_text || "";
+        const attrs = details.token_attributions || [];
+        let html = `<p style="font-size:0.9rem;margin-bottom:10px;"><b>Summary:</b> ${escapeHtml(data.summary)}</p>`;
+        if (extraText) {
+          html += `<div style="background:#f8fafc;border:1px solid var(--border);padding:10px;border-radius:8px;font-size:0.84rem;margin-bottom:12px;"><b>Analyzed Text:</b> ${escapeHtml(extraText)}</div>`;
+        }
+        if (attrs.length) {
+          html += attrs.map(a => `<div class="result-ev-item" style="border:1px solid var(--border);margin-bottom:6px;"><b>${escapeHtml(a.ingredient)}</b> [${escapeHtml(a.status)}]: ${escapeHtml(a.reason)}</div>`).join("");
+        } else {
+          html += `<div style="color:var(--muted);font-size:0.84rem;">No additional token breakdown stored for this record.</div>`;
+        }
+        document.getElementById("dBody").innerHTML = html;
+      }
+    }
+
+    function filterDetailRows(verdict, btn) {
+      detailFilter = verdict;
+      document.querySelectorAll("#dFilters .filter-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      renderBatchDetailRows();
+    }
+
+    function renderBatchDetailRows() {
+      const rows = detailFilter === "ALL"
+        ? detailBatchRows
+        : detailBatchRows.filter(r => r.verdict === detailFilter);
+
+      if (!rows.length) {
+        document.getElementById("dBody").innerHTML = '<div style="color:var(--muted);">No products in this filter.</div>';
+        return;
+      }
+
+      document.getElementById("dBody").innerHTML = `
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>#</th><th>Product Name</th><th>Verdict</th><th>Confidence</th><th>XAI Reason</th></tr>
+            </thead>
+            <tbody>
+              ${rows.map(r => {
+                const cls = r.verdict === "HARAM" ? "haram" : r.verdict === "MUSHBOOH" ? "mush" : "halal";
+                const conf = (Number(r.confidence_score || 0) * 100).toFixed(1) + "%";
+                return `
+                  <tr>
+                    <td>${r.row}</td>
+                    <td><b>${escapeHtml(r.product_name)}</b></td>
+                    <td><span class="badge ${cls}">${r.verdict}</span></td>
+                    <td>${conf}</td>
+                    <td>${escapeHtml(r.xai_summary)}</td>
+                  </tr>
+                `;
+              }).join("")}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    function closeDetailModal() {
+      document.getElementById("detailModal").classList.remove("open");
+    }
+
+    window.addEventListener("DOMContentLoaded", loadDashboard);
+  </script>
+</body>
+</html>
